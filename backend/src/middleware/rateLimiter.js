@@ -47,7 +47,7 @@ const authenticatedLimiter = rateLimit({
  */
 const strictLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5,
+  max: 50, // Increased for development testing (was 5)
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
@@ -55,4 +55,18 @@ const strictLimiter = rateLimit({
   },
 });
 
-module.exports = { publicLimiter, authenticatedLimiter, strictLimiter };
+/**
+ * Face auth limiter — slightly more lenient for camera retries.
+ * 10 requests per 5 minutes per IP.
+ */
+const faceLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 minutes
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    sendError(res, 'Too many face verification attempts — please wait a few minutes', 429);
+  },
+});
+
+module.exports = { publicLimiter, authenticatedLimiter, strictLimiter, faceLimiter };

@@ -93,8 +93,8 @@ export const adminService = {
     return res.data;
   },
 
-  async addTimelineEntry(complaintId: string, status: string, note: string) {
-    const res = (await api.post(`/timeline/${complaintId}/add`, { status, note })) as ApiResponse<unknown>;
+  async addTimelineEntry(complaintId: string, status: string, note: string, proofUrls?: string[]) {
+    const res = (await api.post(`/timeline/${complaintId}/add`, { status, note, proof_urls: proofUrls })) as ApiResponse<unknown>;
     return res.data;
   },
 

@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const logger = require('../utils/logger');
 const { ROLES } = require('../config/constants');
 
-async function seedAdminUser() {
+async function seedAdminUser(retries = 3) {
   try {
     const { adminEmail, adminPassword } = env;
 
@@ -29,7 +29,12 @@ async function seedAdminUser() {
 
     logger.info(`Default admin user created: ${adminEmail}`);
   } catch (err) {
-    logger.error('Failed to seed admin user:', err);
+    if (retries > 0) {
+      logger.warn(`Failed to seed admin user. Retrying in 5s... (${retries} retries left). Error: ${err.message}`);
+      setTimeout(() => seedAdminUser(retries - 1), 5000);
+    } else {
+      logger.error('Failed to seed admin user after multiple attempts:', err);
+    }
   }
 }
 

@@ -62,6 +62,10 @@ const env = {
   // AI
   geminiApiKey: process.env.GEMINI_API_KEY,
 
+  // Face Recognition (Luxand.Cloud)
+  luxandApiKey: process.env.LUXAND_API_KEY,
+  tempTokenSecret: process.env.TEMP_TOKEN_SECRET || 'temp-token-dev-secret-32chars-min',
+
   // Escalation
   escalationThresholdHours: parseInt(process.env.ESCALATION_THRESHOLD_HOURS, 10) || 48,
   escalationCron: process.env.ESCALATION_CRON || '0 * * * *',

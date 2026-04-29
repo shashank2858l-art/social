@@ -166,6 +166,128 @@ const AuthService = {
 
     return { user: sanitizeUser(user), token };
   },
+
+  /* ══════════════════════════════════════════════
+     TWO-STEP ADMIN AUTHENTICATION
+     ══════════════════════════════════════════════ */
+
+  /**
+   * Admin Login Step 1 — Validate credentials, return temporary token.
+   * Does NOT grant dashboard access. Only proves password ownership.
+   * 
+   * @param {string} email
+   * @param {string} password
+   * @returns {Promise<{ tempToken: string, requiresFaceEnrollment: boolean }>}
+   */
+  async adminLoginStep1(email, password) {
+    // Validate credentials (reuse existing logic)
+    const user = await UserModel.findByEmail(email);
+
+    if (!user) {
+      throw AppError.unauthorized('Invalid email or password');
+    }
+
+    // Verify password
+    const isValid = await bcrypt.compare(password, user.password_hash);
+    if (!isValid) {
+      throw AppError.unauthorized('Invalid email or password');
+    }
+
+    // Must be admin
+    if (user.role !== ROLES.ADMIN) {
+      logger.warn(`Non-admin attempted admin login step1: ${email} (role: ${user.role})`);
+      throw AppError.forbidden('This login is restricted to administrators');
+    }
+
+    // Check if admin has face registered
+    const FaceService = require('./face.service');
+    const hasFace = await FaceService.hasFaceRegistered(user.id);
+
+    // Generate short-lived temp token (5 minutes)
+    const tempToken = jwt.sign(
+      { userId: user.id, role: user.role, step: 'face_pending' },
+      env.tempTokenSecret,
+      { expiresIn: '5m' },
+    );
+
+    logger.info(`Admin step1 passed: ${email} (face registered: ${hasFace})`);
+
+    return { tempToken, requiresFaceEnrollment: !hasFace };
+  },
+
+  /**
+   * Admin Login Step 2 — Verify face recognition, issue final JWT.
+   * 
+   * @param {string} tempToken - Temporary token from Step 1
+   * @param {string} faceImage - Base64-encoded face image
+   * @returns {Promise<{ user: Object, token: string }>}
+   */
+  async adminLoginStep2(tempToken, faceImage) {
+    // Verify temp token
+    let decoded;
+    try {
+      decoded = jwt.verify(tempToken, env.tempTokenSecret);
+    } catch (err) {
+      if (err.name === 'TokenExpiredError') {
+        throw AppError.unauthorized('Verification session expired. Please login again.');
+      }
+      throw AppError.unauthorized('Invalid verification session');
+    }
+
+    if (decoded.step !== 'face_pending') {
+      throw AppError.unauthorized('Invalid verification step');
+    }
+
+    // Verify face with Luxand
+    const FaceService = require('./face.service');
+    const result = await FaceService.verifyFace(decoded.userId, faceImage);
+
+    if (!result.matched) {
+      logger.warn(`Face verification FAILED for admin ${decoded.userId} (confidence: ${(result.confidence * 100).toFixed(1)}%)`);
+      
+      if (result.error === 'no_face_detected') {
+        throw AppError.badRequest('No face detected in the image. Please center your face and try again.');
+      }
+      
+      throw AppError.unauthorized('Face verification failed. Identity mismatch.');
+    }
+
+    // Face verified — issue final JWT
+    const user = await UserModel.findById(decoded.userId);
+    if (!user) {
+      throw AppError.unauthorized('Admin account not found');
+    }
+
+    // Generate final JWT with faceVerified flag
+    const token = jwt.sign(
+      { userId: user.id, role: user.role, faceVerified: true },
+      env.jwtSecret,
+      { expiresIn: env.jwtExpiresIn },
+    );
+
+    logger.info(`Admin face verified and fully logged in: ${user.email}`);
+
+    return { user: sanitizeUser(user), token };
+  },
+
+  /**
+   * Register an admin's face for future verification.
+   * Must be called by an authenticated admin.
+   * 
+   * @param {string} adminId - Admin user UUID
+   * @param {string} adminName - Admin display name
+   * @param {string} faceImage - Base64-encoded face image
+   * @returns {Promise<{ success: boolean }>}
+   */
+  async registerAdminFace(adminId, adminName, faceImage) {
+    const FaceService = require('./face.service');
+    const result = await FaceService.registerFace(adminId, adminName, faceImage);
+
+    logger.info(`Admin face registered: ${adminId}`);
+
+    return result;
+  },
 };
 
 module.exports = AuthService;
+

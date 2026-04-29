@@ -26,6 +26,7 @@ import {
   XCircle,
   Building2,
   Zap,
+  Heart,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -61,11 +62,13 @@ function AdminDashboard() {
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'critical' | 'rejected'>('all');
+  const [charityTotal, setCharityTotal] = useState(0);
 
   /* Action modal state */
   const [actionNote, setActionNote] = useState("");
   const [selectedOfficer, setSelectedOfficer] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<ComplaintStatus | "">("");
+  const [proofUrl, setProofUrl] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
 
   /* Load data from API */
@@ -79,6 +82,11 @@ function AdminDashboard() {
       ]);
 
       if (statsRes) setStats(statsRes);
+
+      if (typeof window !== 'undefined') {
+        const storedCharity = localStorage.getItem('vishwas_charity_total');
+        if (storedCharity) setCharityTotal(parseInt(storedCharity));
+      }
 
       if (complaintsRes?.data) {
         const mapped = complaintsRes.data.map((c: ApiComplaint) => mapApiComplaintToFrontend(c));
@@ -135,6 +143,13 @@ function AdminDashboard() {
   /* Actions */
   const handleUpdateComplaint = async () => {
     if (!selectedComplaint?._apiId) return;
+    
+    // Anti-fake closure validation
+    if (selectedStatus === "resolved" && !proofUrl.trim()) {
+      alert("Proof of action is required to mark a complaint as resolved. Please provide a proof URL or note.");
+      return;
+    }
+
     setIsUpdating(true);
 
     try {
@@ -145,12 +160,13 @@ function AdminDashboard() {
 
       await complaintService.update(selectedComplaint._apiId, updates);
 
-      // Add timeline entry if note provided
-      if (actionNote && selectedComplaint._apiId) {
+      // Add timeline entry if note provided or proof provided
+      if ((actionNote || proofUrl) && selectedComplaint._apiId) {
         await adminService.addTimelineEntry(
           selectedComplaint._apiId,
           selectedStatus || selectedComplaint.status,
-          actionNote
+          actionNote || "Proof of resolution provided.",
+          proofUrl ? [proofUrl] : undefined
         ).catch(() => {});
       }
 
@@ -160,6 +176,7 @@ function AdminDashboard() {
       setActionNote("");
       setSelectedOfficer("");
       setSelectedStatus("");
+      setProofUrl("");
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to update complaint");
     } finally {
@@ -268,13 +285,14 @@ function AdminDashboard() {
         </motion.div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
           {[
             { label: "Total", value: computedStats.total, icon: TrendingUp, color: "text-text-primary" },
             { label: "Pending", value: computedStats.pending, icon: Clock, color: "text-warning" },
             { label: "In Progress", value: computedStats.inProgress, icon: Users, color: "text-sky-400" },
             { label: "Resolved", value: computedStats.resolved, icon: CheckCircle2, color: "text-success" },
             { label: "Critical", value: computedStats.critical, icon: AlertTriangle, color: "text-danger" },
+            { label: "Charity Raised", value: `₹${charityTotal.toLocaleString()}`, icon: Heart, color: "text-accent" },
           ].map((stat) => (
             <Card key={stat.label} variant="solid" padding="md">
               <div className="flex items-center gap-2">
@@ -648,7 +666,24 @@ function AdminDashboard() {
                     className="min-h-[80px]"
                   />
 
-                  <div className="flex justify-end gap-2">
+                  {selectedStatus === "resolved" && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      className="overflow-hidden"
+                    >
+                      <Input
+                        label="Proof of Action (Required for Resolution)"
+                        placeholder="Image URL or Document Link (e.g., https://img.com/resolved.jpg)"
+                        value={proofUrl}
+                        onChange={(e) => setProofUrl(e.target.value)}
+                        className="w-full"
+                        required
+                      />
+                    </motion.div>
+                  )}
+
+                  <div className="flex justify-end gap-2 mt-4">
                     <Button
                       variant="secondary"
                       size="md"

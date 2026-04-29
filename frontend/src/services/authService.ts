@@ -36,6 +36,26 @@ export const authService = {
     return res.data;
   },
 
+  /** Step 1: Password verification only — returns temp token */
+  async adminLoginStep1(email: string, password: string) {
+    const res = (await api.post("/auth/admin-login-step1", { email, password })) as ApiResponse<{ tempToken: string; requiresFaceEnrollment: boolean }>;
+    return res.data;
+  },
+
+  /** Step 2: Face verification — returns final auth result */
+  async adminLoginStep2(tempToken: string, faceImage: string) {
+    const res = (await api.post("/auth/admin-login-step2", { tempToken, faceImage })) as ApiResponse<AuthResult>;
+    this.persistAuth(res.data);
+    return res.data;
+  },
+
+  /** Register admin face for future verification */
+  async registerAdminFace(faceImage: string) {
+    const tempToken = typeof window !== "undefined" ? sessionStorage.getItem("vishwas_temp_token") : null;
+    const res = (await api.post("/auth/admin-register-face", { faceImage, tempToken })) as ApiResponse<{ success: boolean }>;
+    return res.data;
+  },
+
   logout() {
     if (typeof window === "undefined") return;
     localStorage.removeItem(TOKEN_KEY);

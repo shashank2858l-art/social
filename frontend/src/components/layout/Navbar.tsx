@@ -4,13 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Shield, Mic, Search, LayoutDashboard, Users, Globe, LogIn, LogOut, User, ChevronDown } from "lucide-react";
+import { Menu, X, Shield, Mic, Search, LayoutDashboard, Users, Globe, LogIn, LogOut, User, ChevronDown, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/lib/constants";
 import { IconButton } from "@/components/ui/IconButton";
 import { useI18n } from "@/lib/i18n/I18nContext";
 import { LANGUAGES, LanguageCode } from "@/lib/i18n/translations";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { NewsNotification } from "@/components/ui/NewsNotification";
 
 /* ============================================
    NAVBAR — Light Theme with Auth
@@ -21,6 +22,7 @@ const navLinks = [
   { href: "/community", i18nKey: "nav.community", icon: Users },
   { href: "/submit", i18nKey: "nav.submit", icon: Mic },
   { href: "/track", i18nKey: "nav.track", icon: Search },
+  { href: "/support", i18nKey: "nav.support", icon: Heart },
 ];
 
 export function Navbar() {
@@ -78,6 +80,11 @@ export function Navbar() {
                     </Link>
                   );
                 })}
+              </div>
+
+              {/* News Notification */}
+              <div className="border-l border-border pl-4 ml-1">
+                <NewsNotification />
               </div>
 
               {/* Language Switcher */}

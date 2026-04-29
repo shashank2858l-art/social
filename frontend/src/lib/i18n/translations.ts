@@ -16,7 +16,7 @@ export type LanguageCode = typeof LANGUAGES[number]["code"];
 
 export const translations: Record<LanguageCode, Record<string, string>> = {
   en: {
-    "nav.home": "Home", "nav.community": "Community", "nav.submit": "Report Issue", "nav.track": "Track", "nav.dashboard": "Dashboard",
+    "nav.home": "Home", "nav.community": "Community", "nav.submit": "Report Issue", "nav.track": "Track", "nav.support": "Support", "nav.dashboard": "Dashboard",
     "home.title": "Your Voice. Your Right. Your Justice.", "home.subtitle": "The official platform for verified civic action. Report, track, and escalate local issues with transparency.",
     "home.btn.report": "Report an Issue", "home.btn.track": "Track Status",
     "home.stat.active": "Active Complaints", "home.stat.citizens": "Citizens Empowered", "home.stat.departments": "Departments Linked",

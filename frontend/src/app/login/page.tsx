@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { authService } from "@/services/authService";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,8 +30,20 @@ export default function LoginPage() {
 
     try {
       if (isAdminMode) {
-        await adminLogin(email, password);
-        router.push("/admin");
+        // Step 1: Password verification only — does NOT log in yet
+        const { tempToken, requiresFaceEnrollment } = await authService.adminLoginStep1(email, password);
+        
+        // Store temp token for the face verification step
+        sessionStorage.setItem("vishwas_temp_token", tempToken);
+        
+        if (requiresFaceEnrollment) {
+          // Admin hasn't registered their face yet — go to enrollment
+          sessionStorage.setItem("vishwas_face_enroll", "true");
+          router.push("/admin/register-face");
+        } else {
+          // Proceed to face verification
+          router.push("/admin/verify-face");
+        }
       } else {
         await login(email, password);
         router.push("/");

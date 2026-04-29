@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Heart, 
   MessageSquare, 
   Share2, 
-  Coins, 
   Bot, 
   MapPin, 
   ShieldCheck, 
@@ -15,24 +14,23 @@ import {
   User,
   ArrowRight,
   Check,
-  Send
+  Send,
+  Languages
 } from "lucide-react";
 import type { Complaint } from "@/lib/types";
 import { CATEGORIES, PRIORITIES } from "@/lib/constants";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { useI18n } from "@/lib/i18n/I18nContext";
+import { useTranslate } from "@/hooks/useTranslate";
 
 interface ComplaintPostProps {
   complaint: Complaint;
   onVote: (id: string) => void;
-  onDonate: (id: string, amount: number) => void;
 }
 
-export function ComplaintPost({ complaint, onVote, onDonate }: ComplaintPostProps) {
+export function ComplaintPost({ complaint, onVote }: ComplaintPostProps) {
   const [isVoting, setIsVoting] = useState(false);
-  const [showDonate, setShowDonate] = useState(false);
-  const [donateAmount, setDonateAmount] = useState<number>(500);
   
   // Local state for Comments & Sharing (no backend)
   const [showReply, setShowReply] = useState(false);
@@ -42,6 +40,25 @@ export function ComplaintPost({ complaint, onVote, onDonate }: ComplaintPostProp
   
   const { t } = useI18n();
 
+  // --- Dynamic Translation ---
+  const { translate, isTranslating, isEnglish } = useTranslate();
+  const [translatedText, setTranslatedText] = useState<string | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
+
+  useEffect(() => {
+    if (isEnglish || !complaint.rawText) {
+      setTranslatedText(null);
+      return;
+    }
+    let cancelled = false;
+    translate(complaint.rawText).then((result) => {
+      if (!cancelled && result !== complaint.rawText) {
+        setTranslatedText(result);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [complaint.rawText, isEnglish, translate]);
+
   const category = CATEGORIES.find((c) => c.id === complaint.category);
   const priority = PRIORITIES.find((p) => p.id === complaint.priority);
   const isEscalated = complaint.communityVotes >= 50 || (complaint.escalationLevel && complaint.escalationLevel > 0) || complaint.status === 'action_taken' || complaint.status === 'resolved' || complaint.priority === 'critical';
@@ -50,11 +67,6 @@ export function ComplaintPost({ complaint, onVote, onDonate }: ComplaintPostProp
     setIsVoting(true);
     onVote(complaint.id);
     setTimeout(() => setIsVoting(false), 500);
-  };
-
-  const handleDonate = () => {
-    onDonate(complaint.id, donateAmount);
-    setShowDonate(false);
   };
 
   const handleShare = () => {
@@ -112,9 +124,26 @@ export function ComplaintPost({ complaint, onVote, onDonate }: ComplaintPostProp
 
       {/* Content */}
       <div className="mb-4">
-        <p className="text-text-primary text-base sm:text-lg leading-relaxed mb-3">
-          {complaint.rawText}
+        <p className="text-text-primary text-base sm:text-lg leading-relaxed mb-1">
+          {showOriginal || !translatedText ? complaint.rawText : translatedText}
         </p>
+
+        {/* Translation toggle */}
+        {translatedText && (
+          <button
+            onClick={() => setShowOriginal(!showOriginal)}
+            className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent transition-colors cursor-pointer mb-2"
+          >
+            <Languages size={12} />
+            {showOriginal ? "View Translation" : "View Original"}
+          </button>
+        )}
+        {isTranslating && !translatedText && (
+          <span className="inline-flex items-center gap-1 text-xs text-text-muted mb-2">
+            <Languages size={12} className="animate-pulse" />
+            Translating...
+          </span>
+        )}
         
         {/* Actual Uploaded Media */}
         {complaint.mediaUrls && complaint.mediaUrls.length > 0 ? (
@@ -175,22 +204,6 @@ export function ComplaintPost({ complaint, onVote, onDonate }: ComplaintPostProp
         )}
       </AnimatePresence>
 
-      {/* Funding Progress (if target exists) */}
-      {complaint.targetAmount! > 0 && (
-        <div className="mb-4 px-4 py-3 bg-[#8b5a2b]/5 border border-[#8b5a2b]/20 rounded-xl">
-          <div className="flex justify-between text-xs font-semibold text-[#8b5a2b] mb-2 uppercase tracking-wider">
-            <span>{t("post.communityFund") || "Community Fund"}</span>
-            <span>₹{(complaint.amountRaised || 0).toLocaleString()} / ₹{complaint.targetAmount?.toLocaleString()}</span>
-          </div>
-          <div className="w-full h-2 bg-border rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-[#8b5a2b] transition-all duration-1000"
-              style={{ width: `${Math.min(100, ((complaint.amountRaised || 0) / complaint.targetAmount!) * 100)}%` }}
-            />
-          </div>
-        </div>
-      )}
-
       {/* Action Bar */}
       <div className="flex items-center justify-between pt-4 border-t border-border/60">
         <div className="flex items-center gap-4 sm:gap-6">
@@ -216,56 +229,6 @@ export function ComplaintPost({ complaint, onVote, onDonate }: ComplaintPostProp
             <span className={isCopied ? "text-success" : ""}>{isCopied ? "Copied!" : "Share"}</span>
           </button>
         </div>
-
-        {/* Donate Button */}
-        {complaint.targetAmount! > 0 && (
-          <div className="relative">
-            <Button 
-              size="sm" 
-              variant="outline" 
-              className="text-[#8b5a2b] border-[#8b5a2b]/30 hover:bg-[#8b5a2b] hover:text-white"
-              onClick={() => setShowDonate(!showDonate)}
-            >
-              <Coins size={16} className="mr-2" />
-              {t("comm.post.boost") || "Fund Cause"}
-            </Button>
-
-            <AnimatePresence>
-              {showDonate && (
-                <motion.div 
-                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  className="absolute bottom-full right-0 mb-2 w-80 sm:w-96 bg-white border border-border shadow-xl rounded-xl p-4 z-10"
-                >
-                  <h4 className="text-sm font-bold text-text-primary mb-1">Support this Cause</h4>
-                  
-                  {complaint.qrCodeUrl && (
-                    <div className="my-3 flex justify-center p-2 bg-bg-surface rounded-lg border border-border">
-                      <img src={complaint.qrCodeUrl} alt="Donate QR Code" className="w-full max-h-72 object-contain rounded-md" />
-                    </div>
-                  )}
-
-                  <p className="text-xs text-text-secondary mb-3">Scan the QR to donate directly. Note: {complaint.commission || 5}% of your donation goes to the platform as an administrative commission.</p>
-                  
-                  <div className="mb-3">
-                    <label className="text-xs text-text-muted uppercase tracking-wide block mb-1">Enter Donated Amount (₹)</label>
-                    <input 
-                      type="number"
-                      value={donateAmount || ""}
-                      onChange={(e) => setDonateAmount(Math.max(1, parseInt(e.target.value) || 0))}
-                      className="w-full bg-bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#8b5a2b]"
-                      placeholder="e.g. 500"
-                    />
-                  </div>
-                  <Button size="sm" className="w-full bg-[#8b5a2b] hover:bg-[#6b4421] text-white" onClick={handleDonate} disabled={!donateAmount || donateAmount <= 0}>
-                    I have donated ₹{donateAmount || 0}
-                  </Button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
       </div>
 
       {/* Reply / Comment Section (Local State) */}
